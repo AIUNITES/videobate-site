@@ -647,6 +647,16 @@ const ENTRY_EMAIL = 'entry.904300305';
 const ENTRY_SOURCE = 'entry.2053726945';
 const ENTRY_MESSAGE = 'entry.1759393763';
 
+// SHA-256 (hex), same as SQLDatabase.hashPassword, so all three stores agree. Passwords are never sent or stored in plain text.
+async function hashPw(p) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function pwMatches(u, password, hash) {
+  // accepts hashed records, plus older records saved before 2026-12-10 that still hold the plain password
+  return u.passwordHash === hash || u.password === hash || u.password === password;
+}
+
 function getUsersApiUrl() {
   return localStorage.getItem('fallacySpotter_usersApiUrl') || '';
 }
@@ -715,6 +725,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   
   const emailOrUsername = document.getElementById('loginEmail').value.trim().toLowerCase();
   const password = document.getElementById('loginPassword').value;
+  const pwHash = await hashPw(password);
   
   try {
     let user = null;
@@ -733,7 +744,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
       console.log('[Login] Trying Google Sheets cache...');
       user = cachedUsers.find(u => 
         (u.email?.toLowerCase() === emailOrUsername || u.username?.toLowerCase() === emailOrUsername) &&
-        u.password === password
+        pwMatches(u, password, pwHash)
       );
       
       if (user) {
@@ -744,7 +755,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
           lastName: user.lastName || user.lastname || user['last name'] || '',
           username: user.username || emailOrUsername,
           email: user.email || '',
-          password: user.password,
+          passwordHash: pwHash,
           role: user.role || 'user',
           createdAt: user.createdAt || user.createdat || new Date().toISOString(),
           stats: {
@@ -766,7 +777,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
       const users = getLocalUsers();
       user = users.find(u => 
         (u.email?.toLowerCase() === emailOrUsername || u.username?.toLowerCase() === emailOrUsername) &&
-        u.password === password
+        pwMatches(u, password, pwHash)
       );
       if (user) {
         console.log('[Login] ✅ localStorage auth successful');
@@ -774,6 +785,12 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     }
     
     if (user) {
+      // the signed-in session never keeps the password; an old local record is upgraded to a hash
+      if (user.password !== undefined) {
+        const lu = getLocalUsers(); const rec = lu.find(x => x.id === user.id);
+        if (rec && rec.password !== undefined) { rec.passwordHash = pwHash; delete rec.password; saveLocalUsers(lu); }
+        user = Object.assign({}, user); delete user.password; user.passwordHash = pwHash;
+      }
       setCurrentUser(user);
       showMessage('✅ Login successful! Redirecting...', 'success');
       setTimeout(() => {
@@ -850,7 +867,7 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
       lastName,
       username,
       email,
-      password,
+      passwordHash: await hashPw(password),
       createdAt: new Date().toISOString(),
       role: 'user',
       stats: {
@@ -864,7 +881,7 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
     };
     
     // Submit to Google Form (packed data in message field)
-    const packedData = `USER|${username}|${email}|${password}|${firstName}|${lastName}|user|${new Date().toISOString()}`;
+    const packedData = `USER|${username}|${email}|${newUser.passwordHash}|${firstName}|${lastName}|user|${new Date().toISOString()}`;
     
     const formData = new FormData();
     formData.append(ENTRY_EMAIL, email);
