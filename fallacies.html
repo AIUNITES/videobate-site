@@ -395,6 +395,7 @@
           document.getElementById('navLogoutLink').addEventListener('click', function(e) {
             e.preventDefault();
             localStorage.removeItem('fallacySpotter_currentUser');
+            localStorage.removeItem('sb-qcmsgdyvarkprmavevzq-auth-token');
             window.location.reload();
           });
           

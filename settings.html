@@ -427,31 +427,32 @@
         <div class="avatar-section">
           <div class="avatar-large" id="settingsAvatar">?</div>
           <div class="avatar-actions">
-            <p style="font-size: 0.85rem; color: var(--text-secondary);">Avatar is auto-generated from your initials</p>
+            <p style="font-size: 0.85rem; color: var(--text-secondary);">Avatar is made from the first letter of your username</p>
           </div>
         </div>
         
         <form id="profileForm">
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">First Name</label>
-              <input type="text" class="form-input" id="firstName" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Last Name</label>
-              <input type="text" class="form-input" id="lastName" required>
-            </div>
-          </div>
-          
           <div class="form-group">
             <label class="form-label">Username</label>
-            <input type="text" class="form-input" id="username" required>
+            <input type="text" class="form-input" id="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores">
             <p class="form-hint">This is how you appear on leaderboards</p>
           </div>
           
           <div class="form-group">
             <label class="form-label">Email</label>
-            <input type="email" class="form-input" id="email" required>
+            <input type="email" class="form-input" id="email" disabled>
+            <p class="form-hint">Your sign-in codes go to this address. It is never shown to other players.</p>
+          </div>
+          
+          <div class="toggle-row" style="margin-bottom: 20px;">
+            <div class="toggle-info">
+              <h4>News emails</h4>
+              <p>News about Fallacy Spotter and other AIUNITES sites. Sign-in codes are always sent.</p>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="newsOptIn" aria-label="News emails" disabled>
+              <span class="toggle-slider"></span>
+            </label>
           </div>
           
           <div class="form-group">
@@ -473,37 +474,16 @@
     <div class="settings-section" id="securitySection">
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">🔒 Change Password</h3>
+          <h3 class="card-title">🔒 No password needed</h3>
         </div>
-        
-        <div id="securityMessage" class="message"></div>
-        
-        <form id="passwordForm">
-          <div class="form-group">
-            <label class="form-label">Current Password</label>
-            <input type="password" class="form-input" id="currentPassword" required>
-          </div>
-          
-          <div class="form-group">
-            <label class="form-label">New Password</label>
-            <input type="password" class="form-input" id="newPassword" required minlength="8">
-            <p class="form-hint">Minimum 8 characters</p>
-          </div>
-          
-          <div class="form-group">
-            <label class="form-label">Confirm New Password</label>
-            <input type="password" class="form-input" id="confirmNewPassword" required>
-          </div>
-          
-          <button type="submit" class="btn btn-primary">🔐 Update Password</button>
-        </form>
+        <p class="card-desc">You sign in with a one-time code sent to your email, so there is no password to change, forget or steal. Keep your email account secure.</p>
       </div>
       
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">🔑 Active Sessions</h3>
         </div>
-        <p class="card-desc">You're currently logged in on this browser. In a production app, you'd see all active sessions here.</p>
+        <p class="card-desc">You're signed in on this browser.</p>
         <div style="background: var(--bg-dark); padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
           <div>
             <strong>Current Browser</strong>
@@ -646,7 +626,7 @@
         <div class="card-header">
           <h3 class="card-title">🔄 Reset Stats</h3>
         </div>
-        <p class="card-desc">Reset all your game stats to zero. This won't delete your account.</p>
+        <p class="card-desc">Reset all your game stats to zero, here and on the leaderboard. This won't delete your account.</p>
         <button class="btn btn-danger" onclick="resetStats()">🔄 Reset All Stats</button>
       </div>
     </div>
@@ -665,23 +645,26 @@
         <div style="margin-bottom: 20px;">
           <h4 style="margin-bottom: 10px;">Delete Account</h4>
           <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 15px;">
-            Permanently delete your account and all associated data. This cannot be undone.
+            Permanently delete your username, scores and badges, and take you off the leaderboard. This cannot be undone. Your email stays on our private sign-in list.
           </p>
           <button class="btn btn-danger" onclick="deleteAccount()">🗑️ Delete My Account</button>
         </div>
         
         <div>
-          <h4 style="margin-bottom: 10px;">Log Out Everywhere</h4>
+          <h4 style="margin-bottom: 10px;">Log Out</h4>
           <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 15px;">
-            Log out and clear all local data for this account.
+            Log out on this browser. Your scores stay saved in your account.
           </p>
-          <button class="btn btn-danger" onclick="logoutEverywhere()">🚪 Log Out & Clear Data</button>
+          <button class="btn btn-danger" onclick="logoutEverywhere()">🚪 Log Out</button>
         </div>
       </div>
     </div>
     
   </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/fs-auth.js"></script>
 <script>
 // ========== USER SYSTEM ==========
 function getUsers() {
@@ -721,8 +704,6 @@ document.querySelectorAll('.settings-tab').forEach(tab => {
 function populateProfile() {
   const initials = (currentUser.firstName[0] + currentUser.lastName[0]).toUpperCase();
   document.getElementById('settingsAvatar').textContent = initials;
-  document.getElementById('firstName').value = currentUser.firstName;
-  document.getElementById('lastName').value = currentUser.lastName;
   document.getElementById('username').value = currentUser.username;
   document.getElementById('email').value = currentUser.email;
   document.getElementById('role').value = currentUser.role === 'admin' ? '👑 Administrator' : '👤 User';
@@ -741,8 +722,6 @@ function populateProfile() {
   const gameHistory = JSON.parse(localStorage.getItem('fallacySpotter_games_' + currentUser.id) || '[]');
   const exportData = {
     profile: {
-      firstName: currentUser.firstName,
-      lastName: currentUser.lastName,
       username: currentUser.username,
       email: currentUser.email,
       createdAt: currentUser.createdAt
@@ -754,81 +733,30 @@ function populateProfile() {
 }
 
 // ========== SAVE PROFILE ==========
-document.getElementById('profileForm').addEventListener('submit', (e) => {
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  
-  const users = getUsers();
-  const userIndex = users.findIndex(u => u.id === currentUser.id);
-  
-  // Check username uniqueness
-  const newUsername = document.getElementById('username').value.trim();
-  if (users.find(u => u.username.toLowerCase() === newUsername.toLowerCase() && u.id !== currentUser.id)) {
-    showMessage('profileMessage', 'Username already taken', 'error');
-    return;
+  try {
+    currentUser = await FSAuth.rename(document.getElementById('username').value.trim());
+    populateProfile();
+    showMessage('profileMessage', '✅ Username updated!', 'success');
+  } catch (err) {
+    showMessage('profileMessage', '❌ ' + FSAuth.explain(err), 'error');
   }
-  
-  // Update user
-  currentUser.firstName = document.getElementById('firstName').value.trim();
-  currentUser.lastName = document.getElementById('lastName').value.trim();
-  currentUser.username = newUsername;
-  currentUser.email = document.getElementById('email').value.trim();
-  
-  users[userIndex] = currentUser;
-  saveUsers(users);
-  setCurrentUser(currentUser);
-  
-  populateProfile();
-  showMessage('profileMessage', '✅ Profile updated successfully!', 'success');
 });
 
-// ========== CHANGE PASSWORD ==========
-// SHA-256 (hex), same as hashPw in login.html. Passwords are never stored in plain text.
-async function hashPw(p) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-document.getElementById('passwordForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  
-  const currentPass = document.getElementById('currentPassword').value;
-  const newPass = document.getElementById('newPassword').value;
-  const confirmPass = document.getElementById('confirmNewPassword').value;
-  
-  const currentHash = await hashPw(currentPass);
-  // accepts hashed records, plus older records that still hold the plain password
-  const currentOk = !!currentPass && (currentUser.passwordHash === currentHash ||
-    currentUser.password === currentHash || currentUser.password === currentPass);
-  if (!currentOk) {
-    showMessage('securityMessage', '❌ Current password is incorrect', 'error');
-    return;
+// ========== NEWS EMAILS ==========
+const newsBox = document.getElementById('newsOptIn');
+FSAuth.wantsNews().then(on => { newsBox.checked = on; newsBox.disabled = false; }).catch(() => {});
+newsBox.addEventListener('change', async () => {
+  newsBox.disabled = true;
+  try {
+    await FSAuth.setNews(newsBox.checked);
+    showMessage('profileMessage', newsBox.checked ? '✅ News emails are on' : '✅ News emails are off', 'success');
+  } catch (err) {
+    newsBox.checked = !newsBox.checked;
+    showMessage('profileMessage', '❌ ' + FSAuth.explain(err), 'error');
   }
-  
-  if (newPass.length < 8) {
-    showMessage('securityMessage', '❌ New password must be at least 8 characters', 'error');
-    return;
-  }
-  
-  if (newPass !== confirmPass) {
-    showMessage('securityMessage', '❌ New passwords do not match', 'error');
-    return;
-  }
-  
-  // Update password
-  const users = getUsers();
-  const userIndex = users.findIndex(u => u.id === currentUser.id);
-  if (userIndex === -1) {
-    showMessage('securityMessage', '❌ This account is not stored in this browser, so its password cannot be changed here', 'error');
-    return;
-  }
-  currentUser.passwordHash = await hashPw(newPass);
-  delete currentUser.password;
-  users[userIndex] = currentUser;
-  saveUsers(users);
-  setCurrentUser(currentUser);
-  
-  document.getElementById('passwordForm').reset();
-  showMessage('securityMessage', '✅ Password updated successfully!', 'success');
+  newsBox.disabled = false;
 });
 
 // ========== PREFERENCES ==========
@@ -859,8 +787,6 @@ function downloadData() {
   const exportData = {
     exportDate: new Date().toISOString(),
     profile: {
-      firstName: currentUser.firstName,
-      lastName: currentUser.lastName,
       username: currentUser.username,
       email: currentUser.email,
       createdAt: currentUser.createdAt
@@ -886,7 +812,7 @@ function copyData() {
 }
 
 // ========== RESET STATS ==========
-function resetStats() {
+async function resetStats() {
   if (!confirm('⚠️ Are you sure you want to reset all your stats? This cannot be undone.')) return;
   
   currentUser.stats = {
@@ -908,17 +834,24 @@ function resetStats() {
   localStorage.removeItem('fallacySpotter_games_' + currentUser.id);
   
   populateProfile();
-  alert('✅ Stats have been reset!');
+  alert(await FSAuth.saveStats(currentUser.stats) ? '✅ Stats have been reset!' : '⚠️ Reset in this browser. The leaderboard will update the next time you are online.');
 }
 
 // ========== DELETE ACCOUNT ==========
-function deleteAccount() {
-  if (!confirm('⚠️ Are you absolutely sure? This will permanently delete your account and all data.')) return;
-  if (!confirm('⚠️ FINAL WARNING: This action CANNOT be undone. Type DELETE to confirm.')) return;
+async function deleteAccount() {
+  if (!confirm('⚠️ Are you absolutely sure? This will permanently delete your username, scores and badges.')) return;
+  if (!confirm('⚠️ FINAL WARNING: This action CANNOT be undone.')) return;
   
   const confirmation = prompt('Type DELETE to confirm:');
   if (confirmation !== 'DELETE') {
     alert('Account deletion cancelled.');
+    return;
+  }
+  
+  try {
+    await FSAuth.deletePlayer();
+  } catch (err) {
+    alert('❌ Your account was not deleted. ' + FSAuth.explain(err));
     return;
   }
   
@@ -937,10 +870,10 @@ function deleteAccount() {
 }
 
 // ========== LOGOUT EVERYWHERE ==========
-function logoutEverywhere() {
-  if (!confirm('Are you sure you want to log out and clear all local data?')) return;
+async function logoutEverywhere() {
+  if (!confirm('Log out on this browser?')) return;
   
-  localStorage.removeItem('fallacySpotter_currentUser');
+  await FSAuth.signOut();
   window.location.href = 'login.html';
 }
 
@@ -953,8 +886,14 @@ function showMessage(id, text, type) {
 }
 
 // ========== INIT ==========
-populateProfile();
-loadPreferences();
+if (currentUser) {
+  populateProfile();
+  loadPreferences();
+  FSAuth.refresh().then(me => {
+    if (me === null) location.href = 'login.html';
+    else if (me) { currentUser = me; populateProfile(); }
+  });
+}
 </script>
 
   <footer style="text-align:center;padding:16px;font-size:0.7rem;color:rgba(255,255,255,0.35);">

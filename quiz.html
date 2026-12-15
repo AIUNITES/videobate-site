@@ -547,6 +547,9 @@
   <!-- Timer (for timed mode) -->
   <div class="timer" id="timer" style="display:none">⏱️ <span id="timerValue">30</span>s</div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/fs-auth.js"></script>
 <script>
 // ========== USER SYSTEM INTEGRATION ==========
 function getUsers() {
@@ -1236,52 +1239,25 @@ function showResults() {
   // Save game results if logged in
   saveGameResults();
   
-  // Submit to Google Form for global leaderboard
-  submitToGoogleForm();
+  // Save the new totals to the player's account (guests are not saved)
+  saveOnlineScore();
 }
 
-// ========== GOOGLE FORM SUBMISSION ==========
-const GOOGLE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeQUi49AdTBRjetz5MDFQgMIkm9-vOMb_ARKwYEz41j_Nfiwg/formResponse';
-const ENTRY_EMAIL = 'entry.904300305';
-const ENTRY_SOURCE = 'entry.2053726945';
-const ENTRY_MESSAGE = 'entry.1759393763';
+// ========== ONLINE SCORE ==========
+FSAuth.refresh();
 
-function submitToGoogleForm() {
-  // Get user info
+async function saveOnlineScore() {
   const user = getCurrentUser();
-  const username = user ? user.username : 'Guest_' + Math.random().toString(36).substring(7);
-  const displayName = user ? (user.firstName + ' ' + user.lastName) : 'Guest Player';
-  const email = user ? user.email : '';
-  
-  // Pack score data: SCORE|username|displayName|score|correct|wrong|streak|mode|timestamp
-  const packedData = `SCORE|${username}|${displayName}|${state.score}|${state.correct}|${state.wrong}|${state.maxStreak}|${state.mode}|${new Date().toISOString()}`;
-  
-  // Build form data
-  const formData = new FormData();
-  formData.append(ENTRY_EMAIL, email);
-  formData.append(ENTRY_SOURCE, 'FallacySpotter-Score');
-  formData.append(ENTRY_MESSAGE, packedData);
-  
-  // Submit via fetch (no-cors mode for Google Forms)
-  fetch(GOOGLE_FORM_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    body: formData
-  }).then(() => {
-    console.log('Score submitted to global leaderboard!');
-    showSubmissionStatus('success');
-  }).catch(err => {
-    console.error('Failed to submit score:', err);
-    showSubmissionStatus('error');
-  });
+  if (!user) return;
+  showSubmissionStatus(await FSAuth.saveStats(user.stats) ? 'success' : 'error');
 }
 
 function showSubmissionStatus(status) {
   const badge = document.createElement('div');
   badge.className = 'submission-status ' + status;
   badge.innerHTML = status === 'success' 
-    ? '✅ Score submitted to global leaderboard!'
-    : '⚠️ Offline mode - score saved locally';
+    ? '✅ Score saved to the leaderboard!'
+    : '⚠️ Could not reach the leaderboard. Your score is kept in this browser and will be sent next time.';
   document.getElementById('badges').appendChild(badge);
 }
 

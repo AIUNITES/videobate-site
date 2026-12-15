@@ -1026,12 +1026,12 @@
       <div class="modal-body">
         <form id="user-settings-form" onsubmit="handleSettingsSubmit(event)">
           <div class="form-group">
-            <label>Display Name</label>
-            <input type="text" id="settings-name">
+            <label>Username</label>
+            <input type="text" id="settings-name" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores">
           </div>
           <div class="form-group">
             <label>Email</label>
-            <input type="email" id="settings-email">
+            <input type="email" id="settings-email" disabled>
           </div>
           <div class="form-actions">
             <button type="button" class="btn-secondary" onclick="closeSettingsModal()">Cancel</button>
@@ -1041,7 +1041,7 @@
         <div class="settings-divider"></div>
         <div class="backup-section">
           <h4>💾 Backup & Restore</h4>
-          <p class="backup-warning">Your data is stored locally in your browser. Back up regularly!</p>
+          <p class="backup-warning">Your scores are saved to your account. Your list of recent games is kept only in this browser.</p>
           <div class="backup-buttons">
             <button type="button" class="btn-secondary" onclick="backupUserData()">📥 Download Backup</button>
             <label class="btn-secondary restore-btn">📤 Restore from Backup<input type="file" id="restore-data-input" accept=".json" hidden onchange="restoreUserData(event)"></label>
@@ -1248,6 +1248,9 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/fs-auth.js"></script>
 <script>
 // ========== USER SYSTEM ==========
 function getUsers() {
@@ -1266,8 +1269,8 @@ function setCurrentUser(user) {
   localStorage.setItem('fallacySpotter_currentUser', JSON.stringify(user));
 }
 
-function logout() {
-  localStorage.removeItem('fallacySpotter_currentUser');
+async function logout() {
+  await FSAuth.signOut();
   window.location.href = 'login.html';
 }
 
@@ -1362,8 +1365,9 @@ function populateProfile() {
   populateRecentGames();
 }
 
-function populateLeaderboard() {
-  const users = getUsers().sort((a, b) => b.stats.totalScore - a.stats.totalScore);
+async function populateLeaderboard() {
+  let users = [];
+  try { if (FSAuth.init()) users = await FSAuth.leaderboard(); } catch (err) { console.warn('[Profile] leaderboard', err); }
   const userRank = users.findIndex(u => u.id === currentUser.id) + 1;
   
   let html = '';
@@ -1416,7 +1420,7 @@ function populateRecentGames() {
 // ========== SETTINGS MODAL ==========
 function openSettings(e) {
   e?.preventDefault();
-  document.getElementById('settings-name').value = currentUser.firstName + ' ' + currentUser.lastName;
+  document.getElementById('settings-name').value = currentUser.username;
   document.getElementById('settings-email').value = currentUser.email || '';
   document.getElementById('settings-modal').classList.add('active');
   document.getElementById('userDropdown').classList.remove('active');
@@ -1426,24 +1430,13 @@ function closeSettingsModal() {
   document.getElementById('settings-modal').classList.remove('active');
 }
 
-function handleSettingsSubmit(e) {
+async function handleSettingsSubmit(e) {
   e.preventDefault();
-  const displayName = document.getElementById('settings-name').value.trim();
-  const email = document.getElementById('settings-email').value.trim();
-  
-  const names = displayName.split(' ');
-  currentUser.firstName = names[0] || currentUser.firstName;
-  currentUser.lastName = names.slice(1).join(' ') || currentUser.lastName;
-  currentUser.email = email;
-  
-  setCurrentUser(currentUser);
-  
-  // Update in users array
-  const users = getUsers();
-  const idx = users.findIndex(u => u.id === currentUser.id);
-  if (idx >= 0) {
-    users[idx] = currentUser;
-    saveUsers(users);
+  try {
+    Object.assign(currentUser, await FSAuth.rename(document.getElementById('settings-name').value.trim()));
+  } catch (err) {
+    showToast(FSAuth.explain(err), 'error');
+    return;
   }
   
   closeSettingsModal();
@@ -1498,6 +1491,7 @@ function restoreUserData(e) {
           users[idx] = currentUser;
           saveUsers(users);
         }
+        FSAuth.saveStats(currentUser.stats);
       }
       
       if (backup.games) {
@@ -1601,6 +1595,7 @@ function clearMyCache() {
     saveUsers(users);
   }
   
+  FSAuth.saveStats(currentUser.stats);
   closeCacheModal();
   closeSettingsModal();
   populateProfile();
@@ -1763,6 +1758,10 @@ document.addEventListener('keydown', (e) => {
 
 // Initialize
 populateProfile();
+if (currentUser) FSAuth.refresh().then(me => {
+  if (me === null) location.href = 'login.html';
+  else if (me) { Object.assign(currentUser, me); populateProfile(); }
+});
 </script>
 
   <footer style="text-align:center;padding:16px;font-size:0.7rem;color:rgba(255,255,255,0.35);">

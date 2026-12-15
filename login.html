@@ -3,991 +3,247 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login / Register | Fallacy Spotter - VideoBate</title>
-  <meta name="description" content="Create an account or sign in to track your progress, compete on leaderboards, and earn badges.">
+  <title>Sign In | Fallacy Spotter - VideoBate</title>
+  <meta name="description" content="Sign in with a one-time code sent to your email. Track your progress, compete on leaderboards, and earn badges.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
-  <!-- SQL.js for SQLite database -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
-  <script src="js/local-users.js" onerror="this.remove()"></script>
-  <script src="js/sql-database.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/fs-auth.js"></script>
   <style>
     :root {
-      --bg-dark: #0f0f14;
-      --bg-card: #1a1a24;
-      --bg-input: #252535;
-      --text-primary: #ffffff;
-      --text-secondary: #a0a0b0;
-      --accent-red: #ef4444;
-      --accent-gold: #ffd700;
-      --accent-cyan: #00d4ff;
-      --accent-green: #22c55e;
-      --accent-purple: #8b5cf6;
-      --accent-orange: #f97316;
+      --bg-dark: #0f0f14; --bg-card: #1a1a24; --bg-input: #252535;
+      --text-primary: #ffffff; --text-secondary: #a0a0b0;
+      --accent-red: #ef4444; --accent-cyan: #00d4ff; --accent-green: #22c55e; --accent-purple: #8b5cf6;
     }
-    
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    
-    body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: var(--bg-dark);
-      color: var(--text-primary);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-    
-    /* Header */
-    .header {
-      padding: 15px 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
-    }
-    .logo {
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: var(--accent-red);
-      text-decoration: none;
-    }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg-dark); color: var(--text-primary); min-height: 100vh; display: flex; flex-direction: column; }
+    a { color: var(--accent-cyan); }
+    .header { padding: 15px 20px; display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .logo { font-size: 1.5rem; font-weight: 800; color: var(--accent-red); text-decoration: none; }
     .logo span { color: var(--text-primary); }
-    .header-links {
-      display: flex;
-      gap: 20px;
-    }
-    .header-links a {
-      color: var(--text-secondary);
-      text-decoration: none;
-      font-size: 0.9rem;
-    }
+    .header-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+    .header-links a { color: var(--text-secondary); text-decoration: none; font-size: 0.9rem; }
     .header-links a:hover { color: var(--accent-cyan); }
-    
-    /* Main Layout */
-    .main {
-      flex: 1;
-      display: flex;
-      padding: 30px 20px;
-      gap: 30px;
-      max-width: 1000px;
-      margin: 0 auto;
-      width: 100%;
-    }
-    
-    /* Left Column - Auth */
-    .auth-column {
-      flex: 1;
-      max-width: 420px;
-    }
-    
-    .auth-card {
-      background: var(--bg-card);
-      border-radius: 20px;
-      padding: 35px;
-      border: 1px solid rgba(255,255,255,0.05);
-    }
-    
-    .auth-header {
-      text-align: center;
-      margin-bottom: 25px;
-    }
-    .auth-header .icon {
-      font-size: 2.5rem;
-      margin-bottom: 10px;
-    }
-    .auth-header h1 {
-      font-size: 1.6rem;
-      margin-bottom: 5px;
-    }
-    .auth-header p {
-      color: var(--text-secondary);
-      font-size: 0.9rem;
-    }
-    
-    /* Tabs */
-    .auth-tabs {
-      display: flex;
-      margin-bottom: 25px;
-      background: var(--bg-dark);
-      border-radius: 10px;
-      padding: 4px;
-    }
-    .auth-tab {
-      flex: 1;
-      padding: 10px;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      border-radius: 8px;
-      transition: all 0.3s;
-    }
-    .auth-tab.active {
-      background: var(--accent-purple);
-      color: white;
-    }
-    
-    /* Forms */
-    .auth-form { display: none; }
-    .auth-form.active { display: block; }
-    
-    .form-group { margin-bottom: 18px; }
-    .form-label {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-    }
-    .form-input {
-      width: 100%;
-      padding: 12px 14px;
-      background: var(--bg-input);
-      border: 2px solid transparent;
-      border-radius: 8px;
-      color: var(--text-primary);
-      font-size: 0.95rem;
-      transition: all 0.3s;
-    }
-    .form-input:focus {
-      outline: none;
-      border-color: var(--accent-purple);
-      background: var(--bg-dark);
-    }
-    
-    .form-row { display: flex; gap: 12px; }
-    .form-row .form-group { flex: 1; }
-    
-    .password-toggle { position: relative; }
-    .password-toggle .toggle-btn {
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-size: 1.1rem;
-    }
-    
-    .form-checkbox {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-    .form-checkbox input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent-purple);
-    }
-    .form-checkbox label {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-    }
-    .form-checkbox a {
-      color: var(--accent-cyan);
-      text-decoration: none;
-    }
-    
-    .btn {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.3s;
-    }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
-      color: white;
-    }
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(139,92,246,0.3);
-    }
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-    
-    .forgot-link {
-      display: block;
-      text-align: right;
-      margin-top: -10px;
-      margin-bottom: 15px;
-      color: var(--accent-cyan);
-      text-decoration: none;
-      font-size: 0.85rem;
-    }
-    
-    .message {
-      padding: 10px 14px;
-      border-radius: 8px;
-      margin-bottom: 18px;
-      font-size: 0.85rem;
-      display: none;
-    }
-    .message.error {
-      background: rgba(239,68,68,0.15);
-      border: 1px solid var(--accent-red);
-      color: var(--accent-red);
-    }
-    .message.success {
-      background: rgba(34,197,94,0.15);
-      border: 1px solid var(--accent-green);
-      color: var(--accent-green);
-    }
-    .message.show { display: block; }
-    
-    /* Right Column - Benefits */
-    .info-column {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-    
-    .info-card {
-      background: var(--bg-card);
-      border-radius: 16px;
-      padding: 25px;
-      border: 1px solid rgba(255,255,255,0.05);
-    }
-    .info-card h3 {
-      font-size: 1.1rem;
-      margin-bottom: 15px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    
-    /* Benefits Card */
-    .benefits-card {
-      border: 1px solid var(--accent-purple);
-      background: rgba(139,92,246,0.05);
-    }
-    .benefits-card h3 { color: var(--accent-purple); }
-    
-    .benefit-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      padding: 12px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
-    }
-    .benefit-item:last-child { border-bottom: none; }
-    .benefit-icon {
-      font-size: 1.5rem;
-      min-width: 36px;
-      text-align: center;
-    }
-    .benefit-text h4 {
-      font-size: 0.95rem;
-      margin-bottom: 4px;
-      color: var(--text-primary);
-    }
-    .benefit-text p {
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      line-height: 1.4;
-    }
-    
-    /* Guest Card */
-    .guest-card {
-      border: 1px solid var(--accent-cyan);
-      background: rgba(0,212,255,0.05);
-      text-align: center;
-    }
-    .guest-card h3 { 
-      color: var(--accent-cyan);
-      justify-content: center;
-    }
-    .guest-card p {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      margin-bottom: 15px;
-    }
-    .guest-btn {
-      display: inline-block;
-      padding: 12px 24px;
-      background: transparent;
-      border: 2px solid var(--accent-cyan);
-      color: var(--accent-cyan);
-      border-radius: 8px;
-      text-decoration: none;
-      font-weight: 600;
-      transition: all 0.3s;
-    }
-    .guest-btn:hover {
-      background: var(--accent-cyan);
-      color: var(--bg-dark);
-    }
-    
-    /* Admin Debug Panel (hidden by default) */
-    .admin-debug {
-      display: none;
-      margin-top: 20px;
-      padding: 20px;
-      background: rgba(239,68,68,0.1);
-      border: 1px solid var(--accent-red);
-      border-radius: 12px;
-    }
-    .admin-debug.show { display: block; }
-    .admin-debug h4 {
-      color: var(--accent-red);
-      margin-bottom: 15px;
-      font-size: 0.9rem;
-    }
-    .debug-item {
-      display: flex;
-      justify-content: space-between;
-      padding: 8px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
-      font-size: 0.8rem;
-    }
-    .debug-item:last-child { border-bottom: none; }
-    .debug-key { color: var(--accent-cyan); }
-    .debug-value { color: var(--text-secondary); }
-    .clear-data-btn {
-      background: rgba(239,68,68,0.2);
-      color: var(--accent-red);
-      border: 1px solid var(--accent-red);
-      padding: 10px 20px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      font-weight: 600;
-      transition: all 0.3s;
-      width: 100%;
-      margin-top: 15px;
-    }
-    .clear-data-btn:hover {
-      background: var(--accent-red);
-      color: white;
-    }
-    
-
-    
-    /* Responsive */
-    @media (max-width: 900px) {
-      .main { flex-direction: column; }
+    .main { flex: 1; display: flex; align-items: flex-start; padding: 30px 20px; gap: 30px; max-width: 1000px; margin: 0 auto; width: 100%; }
+    .auth-column { flex: 1; max-width: 450px; min-width: 0; }
+    .info-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+    .card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 30px; }
+    .auth-header { text-align: center; margin-bottom: 22px; }
+    .auth-header .icon { font-size: 2.5rem; }
+    h1 { font-size: 1.5rem; margin: 6px 0; }
+    h2 { font-size: 1.15rem; margin-bottom: 8px; }
+    .auth-header p, .step p, .info-column p { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; }
+    .step p { margin-bottom: 18px; overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+    label { display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-secondary); }
+    input { width: 100%; padding: 14px; background: var(--bg-input); border: 2px solid transparent; border-radius: 10px; color: var(--text-primary); font-size: 1rem; margin-bottom: 16px; }
+    input:focus { outline: none; border-color: var(--accent-purple); }
+    #code { font-size: 1.6rem; letter-spacing: 0.4em; text-align: center; }
+    .check { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; margin-bottom: 18px; }
+    .check input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #7c3aed; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+    .btn:focus-visible, .link:focus-visible, a:focus-visible { outline: 2px solid var(--accent-cyan); outline-offset: 2px; }
+    .btn:disabled, .link:disabled { opacity: 0.55; cursor: default; }
+    .btn-primary { background: #7c3aed; color: #fff; }
+    .btn-google { background: #fff; color: #1f1f1f; }
+    .or { text-align: center; color: var(--text-secondary); margin: 16px 0; font-size: 0.9rem; }
+    .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 16px; }
+    .link { background: none; border: none; color: var(--accent-cyan); font-size: 0.9rem; cursor: pointer; padding: 6px 0; }
+    .message { padding: 12px; border-radius: 10px; margin-bottom: 16px; font-size: 0.92rem; line-height: 1.4; }
+    .message.error { background: rgba(239,68,68,0.15); color: #fca5a5; }
+    .message.success { background: rgba(34,197,94,0.15); color: #86efac; }
+    .info-column ul { list-style: none; }
+    .info-column li { padding: 10px 0; color: var(--text-secondary); line-height: 1.45; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .info-column li:last-child { border-bottom: none; }
+    .info-column li b { display: block; color: var(--text-primary); }
+    .guest-btn { display: inline-block; margin-top: 14px; padding: 12px 20px; border-radius: 10px; background: var(--accent-green); color: #06240f; font-weight: 700; text-decoration: none; }
+    @media (max-width: 768px) {
+      .main { flex-direction: column; align-items: stretch; padding: 20px 14px; }
       .auth-column { max-width: 100%; }
-    }
-    @media (max-width: 480px) {
-      .auth-card { padding: 25px 20px; }
-      .form-row { flex-direction: column; gap: 0; }
-      .header-links { display: none; }
+      .card { padding: 24px 18px; }
     }
   </style>
 </head>
 <body>
-
   <header class="header">
     <a href="index.html" class="logo">🎬 Video<span>Bate</span></a>
-    <div class="header-links">
+    <nav class="header-links">
       <a href="fallacies.html">📚 Learn Fallacies</a>
       <a href="quiz.html">🎮 Play Quiz</a>
       <a href="leaderboard.html">🏆 Leaderboard</a>
-    </div>
+    </nav>
   </header>
 
   <main class="main">
-    
-    <!-- Left: Auth Forms -->
     <div class="auth-column">
-      <div class="auth-card">
+      <div class="card">
         <div class="auth-header">
           <div class="icon">🎯</div>
           <h1>Fallacy Spotter</h1>
-          <p>Track progress & compete on leaderboards</p>
+          <p>No passwords. We email you a one-time code.</p>
         </div>
-        
-        <div class="auth-tabs">
-          <button class="auth-tab active" data-tab="login">Sign In</button>
-          <button class="auth-tab" data-tab="register">Create Account</button>
-        </div>
-        
-        <div id="message" class="message"></div>
-        
-        <!-- LOGIN FORM -->
-        <form class="auth-form active" id="loginForm">
-          <div class="form-group">
-            <label class="form-label">Email or Username</label>
-            <input type="text" class="form-input" id="loginEmail" placeholder="Enter email or username" required>
+
+        <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+
+        <form class="step" id="emailStep">
+          <label for="email">Email</label>
+          <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required>
+          <button class="btn btn-primary">Email me a code</button>
+          <div id="googleBox" hidden>
+            <div class="or">or</div>
+            <button type="button" class="btn btn-google" id="googleBtn">Sign in with Google</button>
           </div>
-          
-          <div class="form-group">
-            <label class="form-label">Password</label>
-            <div class="password-toggle">
-              <input type="password" class="form-input" id="loginPassword" placeholder="Enter password" required>
-              <button type="button" class="toggle-btn" onclick="togglePassword('loginPassword', this)">👁️</button>
-            </div>
-          </div>
-          
-          <a href="#" class="forgot-link" onclick="alert('Contact an admin to reset your password.'); return false;">Forgot password?</a>
-          
-          <div class="form-checkbox">
-            <input type="checkbox" id="rememberMe" checked>
-            <label for="rememberMe">Remember me for 30 days</label>
-          </div>
-          
-          <button type="submit" class="btn btn-primary" id="loginBtn">Sign In</button>
         </form>
-        
-        <!-- REGISTER FORM -->
-        <form class="auth-form" id="registerForm">
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">First Name</label>
-              <input type="text" class="form-input" id="firstName" placeholder="John" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Last Name</label>
-              <input type="text" class="form-input" id="lastName" placeholder="Doe" required>
-            </div>
+
+        <form class="step" id="codeStep" hidden>
+          <h2>Check your email</h2>
+          <p>We sent a 6-digit code to <b id="sentTo"></b>. If it isn't there, look in your spam folder.</p>
+          <label for="code">6-digit code</label>
+          <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" required>
+          <button class="btn btn-primary">Sign in</button>
+          <div class="row">
+            <button type="button" class="link" id="resendBtn">Send a new code</button>
+            <button type="button" class="link" id="changeBtn">Use a different email</button>
           </div>
-          
-          <div class="form-group">
-            <label class="form-label">Username</label>
-            <input type="text" class="form-input" id="username" placeholder="Choose username" required pattern="[a-zA-Z0-9_]+" title="Letters, numbers, and underscores only">
-          </div>
-          
-          <div class="form-group">
-            <label class="form-label">Email</label>
-            <input type="email" class="form-input" id="registerEmail" placeholder="you@example.com" required>
-          </div>
-          
-          <div class="form-group">
-            <label class="form-label">Password</label>
-            <div class="password-toggle">
-              <input type="password" class="form-input" id="registerPassword" placeholder="Min 8 characters" required minlength="8">
-              <button type="button" class="toggle-btn" onclick="togglePassword('registerPassword', this)">👁️</button>
-            </div>
-          </div>
-          
-          <div class="form-checkbox">
-            <input type="checkbox" id="agreeTerms" required>
-            <label for="agreeTerms">I agree to the <a href="#">Terms</a> and <a href="#">Privacy Policy</a></label>
-          </div>
-          
-          <button type="submit" class="btn btn-primary" id="registerBtn">Create Account</button>
         </form>
-      </div>
-      
-      <!-- Admin Debug Panel (hidden by default, toggle with link or ?debug=1) -->
-      <div class="admin-debug" id="adminDebug">
-        <h4>🔧 Admin Debug Info</h4>
-        <div class="debug-item">
-          <span class="debug-key">Database Status</span>
-          <span class="debug-value" id="debugDbStatus">Checking...</span>
+
+        <form class="step" id="nameStep" hidden>
+          <h2>Pick a username</h2>
+          <p>This is the name shown on the public leaderboard. Your email is never shown.</p>
+          <label for="username">Username</label>
+          <input id="username" autocomplete="off" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores" required>
+          <label class="check" for="news">
+            <input type="checkbox" id="news">
+            <span>Email me news about Fallacy Spotter and other AIUNITES sites. Optional, and you can turn it off in Settings. <a href="https://aiunites.com/legal.html#privacy" target="_blank" rel="noopener">Privacy</a></span>
+          </label>
+          <button class="btn btn-primary">Start playing</button>
+        </form>
+
+        <div class="step" id="doneStep" hidden>
+          <h2>You're signed in as <span id="who"></span></h2>
+          <p><a href="quiz.html">Play the quiz</a> or <a href="profile.html">see your profile</a>.</p>
+          <button type="button" class="btn btn-primary" id="signOutBtn">Sign out</button>
         </div>
-        <div class="debug-item">
-          <span class="debug-key">User Count</span>
-          <span class="debug-value" id="debugUserCount">-</span>
-        </div>
-        <div class="debug-item">
-          <span class="debug-key">Storage Mode</span>
-          <span class="debug-value" id="debugStorageMode">-</span>
-        </div>
-        <button class="clear-data-btn" onclick="clearAllData()">🗑️ Clear All Local Data</button>
       </div>
     </div>
-    
-    <!-- Right: Benefits Info -->
+
     <div class="info-column">
-      
-      <!-- Benefits of Signing Up -->
-      <div class="info-card benefits-card">
-        <h3>✨ Why Create an Account?</h3>
-        <div class="benefit-item">
-          <span class="benefit-icon">📊</span>
-          <div class="benefit-text">
-            <h4>Track Your Progress</h4>
-            <p>See your stats, accuracy rate, and improvement over time</p>
-          </div>
-        </div>
-        <div class="benefit-item">
-          <span class="benefit-icon">🏆</span>
-          <div class="benefit-text">
-            <h4>Compete on Leaderboards</h4>
-            <p>Climb the ranks and see how you compare to others</p>
-          </div>
-        </div>
-        <div class="benefit-item">
-          <span class="benefit-icon">🎖️</span>
-          <div class="benefit-text">
-            <h4>Earn Badges</h4>
-            <p>Unlock achievements as you master fallacy detection</p>
-          </div>
-        </div>
-        <div class="benefit-item">
-          <span class="benefit-icon">💾</span>
-          <div class="benefit-text">
-            <h4>Save Your Progress</h4>
-            <p>Pick up where you left off on any device</p>
-          </div>
-        </div>
+      <div class="card">
+        <h2>Why sign in?</h2>
+        <ul>
+          <li><b>📊 Track your progress</b>See your score, accuracy and best streak.</li>
+          <li><b>🏆 Join the leaderboard</b>See how you compare to other players.</li>
+          <li><b>💾 Keep your score anywhere</b>Sign in on another device and your totals come with you.</li>
+        </ul>
       </div>
-      
-      <!-- Play as Guest -->
-      <div class="info-card guest-card">
-        <h3>🎮 Just Want to Play?</h3>
-        <p>No account needed to try the quiz. Jump right in and test your skills!</p>
-        <a href="quiz.html" class="guest-btn">Play as Guest →</a>
+      <div class="card">
+        <h2>🎮 Just want to play?</h2>
+        <p>You can play the quiz without an account.</p>
+        <a href="quiz.html" class="guest-btn">Play as Guest</a>
       </div>
-      
     </div>
   </main>
 
 <script>
-// ========== CONFIGURATION ==========
-let isOnlineMode = false;
-let cachedUsers = null;
-let sqlDbReady = false;
+(function () {
+  const $ = id => document.getElementById(id);
+  const steps = ['emailStep', 'codeStep', 'nameStep', 'doneStep'];
+  let email = '', user = null, resendTimer = null;
 
-// ========== SQL DATABASE INITIALIZATION ==========
-async function initSQLDatabase() {
-  try {
-    if (typeof SQLDatabase !== 'undefined') {
-      const success = await SQLDatabase.init();
-      if (success) {
-        sqlDbReady = true;
-        const status = SQLDatabase.getStatus();
-        console.log('[Login] SQL Database ready:', status);
-        
-        // Update debug panel
-        document.getElementById('debugDbStatus').textContent = '✅ Connected';
-        document.getElementById('debugUserCount').textContent = status.userCount + ' users';
-        document.getElementById('debugStorageMode').textContent = 'SQLite Database';
-        
-        return true;
-      }
-    }
-  } catch (error) {
-    console.error('[Login] SQL Database init error:', error);
+  function show(step, focusId) {
+    steps.forEach(s => { $(s).hidden = s !== step; });
+    if (focusId) $(focusId).focus();
   }
-  
-  // Update debug panel for offline mode
-  document.getElementById('debugDbStatus').textContent = '📴 Offline';
-  document.getElementById('debugStorageMode').textContent = 'localStorage';
-  
-  return false;
-}
-
-// ========== ADMIN DEBUG TOGGLE ==========
-function toggleAdminDebug() {
-  const panel = document.getElementById('adminDebug');
-  panel.classList.toggle('show');
-}
-
-// Check URL for debug param
-if (window.location.search.includes('debug=1')) {
-  document.getElementById('adminDebug').classList.add('show');
-}
-
-// ========== TAB SWITCHING ==========
-document.querySelectorAll('.auth-tab').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    document.querySelectorAll('.auth-form').forEach(form => form.classList.remove('active'));
-    document.getElementById(tab.dataset.tab + 'Form').classList.add('active');
-    hideMessage();
-  });
-});
-
-// ========== PASSWORD TOGGLE ==========
-function togglePassword(inputId, btn) {
-  const input = document.getElementById(inputId);
-  if (input.type === 'password') {
-    input.type = 'text';
-    btn.textContent = '🙈';
-  } else {
-    input.type = 'password';
-    btn.textContent = '👁️';
+  function say(text, type) {
+    $('message').hidden = !text;
+    $('message').textContent = text || '';
+    $('message').className = 'message ' + (type || 'error');
   }
-}
-
-// ========== MESSAGES ==========
-function showMessage(text, type) {
-  const msg = document.getElementById('message');
-  msg.textContent = text;
-  msg.className = 'message ' + type + ' show';
-}
-
-function hideMessage() {
-  document.getElementById('message').className = 'message';
-}
-
-// ========== LOCAL STORAGE USER SYSTEM ==========
-function getLocalUsers() {
-  return JSON.parse(localStorage.getItem('fallacySpotter_users') || '[]');
-}
-
-function saveLocalUsers(users) {
-  localStorage.setItem('fallacySpotter_users', JSON.stringify(users));
-}
-
-function getCurrentUser() {
-  return JSON.parse(localStorage.getItem('fallacySpotter_currentUser') || 'null');
-}
-
-function setCurrentUser(user) {
-  localStorage.setItem('fallacySpotter_currentUser', JSON.stringify(user));
-}
-
-// ========== GOOGLE SHEETS CONFIG ==========
-const GOOGLE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeQUi49AdTBRjetz5MDFQgMIkm9-vOMb_ARKwYEz41j_Nfiwg/formResponse';
-const ENTRY_EMAIL = 'entry.904300305';
-const ENTRY_SOURCE = 'entry.2053726945';
-const ENTRY_MESSAGE = 'entry.1759393763';
-
-// SHA-256 (hex), same as SQLDatabase.hashPassword, so all three stores agree. Passwords are never sent or stored in plain text.
-async function hashPw(p) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-function pwMatches(u, password, hash) {
-  // accepts hashed records, plus older records saved before 2026-12-10 that still hold the plain password
-  if (!password) return false; // sheet rows have an empty password field; never match it
-  return u.passwordHash === hash || u.password === hash || u.password === password;
-}
-
-function getUsersApiUrl() {
-  return localStorage.getItem('fallacySpotter_usersApiUrl') || '';
-}
-
-// ========== CHECK CONNECTION ==========
-async function checkConnection() {
-  const apiUrl = getUsersApiUrl();
-  
-  if (!apiUrl) {
-    setOfflineMode();
-    return;
+  async function run(btn, work) {
+    say('');
+    btn.disabled = true;
+    try { await work(); } catch (err) { console.warn('[Login]', err); say(FSAuth.explain(err)); }
+    finally { if (btn.id !== 'resendBtn' || !resendTimer) btn.disabled = false; }
   }
-  
-  try {
-    const response = await fetch(apiUrl);
-    const data = await response.json();
-    
-    if (Array.isArray(data)) {
-      cachedUsers = data;
-      setOnlineMode(data.length);
-    } else {
-      setOfflineMode();
-    }
-  } catch (err) {
-    console.error('Failed to connect:', err);
-    setOfflineMode();
+  // Supabase allows one code a minute for each address
+  function holdResend() {
+    let left = 60;
+    const b = $('resendBtn');
+    clearInterval(resendTimer);
+    b.disabled = true;
+    b.textContent = 'Send a new code (60s)';
+    resendTimer = setInterval(() => {
+      left -= 1;
+      b.textContent = left > 0 ? 'Send a new code (' + left + 's)' : 'Send a new code';
+      if (left <= 0) { clearInterval(resendTimer); resendTimer = null; b.disabled = false; }
+    }, 1000);
   }
-}
+  function finish(player, justNow) {
+    FSAuth.remember(player, user);
+    $('who').textContent = player.username;
+    show('doneStep');
+    if (justNow) location.href = 'profile.html';
+  }
+  async function afterSignIn(session, justNow) {
+    user = session.user;
+    email = user.email || '';
+    const player = await FSAuth.loadPlayer(session.user.id);
+    if (player) return finish(player, justNow);
+    const old = FSAuth.oldRecord(email);
+    $('username').value = old && /^[A-Za-z0-9_]{3,20}$/.test(old.username) ? old.username : '';
+    show('nameStep', 'username');
+  }
 
-function setOnlineMode(userCount) {
-  isOnlineMode = true;
-  document.getElementById('debugDbStatus').textContent = '✅ Google Sheets';
-  document.getElementById('debugUserCount').textContent = userCount + ' users';
-  document.getElementById('debugStorageMode').textContent = 'Google Sheets';
-}
-
-function setOfflineMode() {
-  isOnlineMode = false;
-  const localUsers = getLocalUsers();
-  document.getElementById('debugUserCount').textContent = localUsers.length + ' local users';
-  
-  // Create demo users if none exist locally
-  createDemoUsersIfNeeded();
-}
-
-// ========== CLEAR ALL DATA ==========
-function clearAllData() {
-  if (confirm('⚠️ This will delete ALL local users, scores, and game history. Are you sure?')) {
-    Object.keys(localStorage).forEach(key => {
-      if (key.startsWith('fallacySpotter_')) {
-        localStorage.removeItem(key);
-      }
+  $('emailStep').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.target.querySelector('.btn-primary'), async () => {
+      email = $('email').value.trim().toLowerCase();
+      await FSAuth.sendCode(email);
+      $('sentTo').textContent = email;
+      $('code').value = '';
+      show('codeStep', 'code');
+      holdResend();
     });
-    showMessage('All local data cleared! Reloading...', 'success');
-    setTimeout(() => location.reload(), 1000);
-  }
-}
+  });
+  $('codeStep').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.target.querySelector('.btn-primary'), async () => {
+      const session = await FSAuth.verifyCode(email, $('code').value.replace(/\D/g, ''));
+      await afterSignIn(session, true);
+    });
+  });
+  $('resendBtn').addEventListener('click', e => run(e.target, async () => {
+    await FSAuth.sendCode(email);
+    say('A new code is on its way. Only the newest code works.', 'success');
+    holdResend();
+  }));
+  $('changeBtn').addEventListener('click', () => { say(''); show('emailStep', 'email'); });
+  $('nameStep').addEventListener('submit', e => {
+    e.preventDefault();
+    run(e.target.querySelector('.btn-primary'), async () => {
+      const player = await FSAuth.createPlayer($('username').value.trim(), email);
+      if ($('news').checked) {
+        try { await FSAuth.setNews(true); } catch (err) { console.warn('[Login] news choice not saved', err); }
+      }
+      finish(player, true);
+    });
+  });
+  $('googleBtn').addEventListener('click', e => run(e.target, () => FSAuth.google()));
+  $('signOutBtn').addEventListener('click', e => run(e.target, async () => { await FSAuth.signOut(); show('emailStep', 'email'); }));
 
-// ========== LOGIN ==========
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  
-  const loginBtn = document.getElementById('loginBtn');
-  loginBtn.disabled = true;
-  loginBtn.textContent = 'Signing in...';
-  
-  const emailOrUsername = document.getElementById('loginEmail').value.trim().toLowerCase();
-  const password = document.getElementById('loginPassword').value;
-  const pwHash = await hashPw(password);
-  
-  try {
-    let user = null;
-    
-    // PRIORITY 1: Try SQL Database authentication
-    if (sqlDbReady && typeof SQLDatabase !== 'undefined') {
-      console.log('[Login] Attempting SQL database authentication...');
-      user = await SQLDatabase.authenticateUser(emailOrUsername, password);
-      if (user) {
-        console.log('[Login] ✅ SQL Database auth successful:', user.username);
-      }
+  (async () => {
+    if (!FSAuth.init()) {
+      say('Sign-in is unavailable right now. You can still play as a guest.');
+      $('emailStep').querySelector('.btn-primary').disabled = true;
+      return;
     }
-    
-    // PRIORITY 2: Fall back to Google Sheets (if online mode)
-    if (!user && isOnlineMode && cachedUsers) {
-      console.log('[Login] Trying Google Sheets cache...');
-      user = cachedUsers.find(u => 
-        (u.email?.toLowerCase() === emailOrUsername || u.username?.toLowerCase() === emailOrUsername) &&
-        pwMatches(u, password, pwHash)
-      );
-      
-      if (user) {
-        // Normalize user object from Google Sheets
-        user = {
-          id: user.id || Date.now(),
-          firstName: user.firstName || user.firstname || user['first name'] || 'User',
-          lastName: user.lastName || user.lastname || user['last name'] || '',
-          username: user.username || emailOrUsername,
-          email: user.email || '',
-          passwordHash: pwHash,
-          role: user.role || 'user',
-          createdAt: user.createdAt || user.createdat || new Date().toISOString(),
-          stats: {
-            totalScore: parseInt(user.totalScore || user.totalscore || 0),
-            gamesPlayed: parseInt(user.gamesPlayed || user.gamesplayed || 0),
-            correctAnswers: parseInt(user.correctAnswers || user.correctanswers || 0),
-            wrongAnswers: parseInt(user.wrongAnswers || user.wronganswers || 0),
-            bestStreak: parseInt(user.bestStreak || user.beststreak || 0),
-            badges: []
-          }
-        };
-        console.log('[Login] ✅ Google Sheets auth successful');
-      }
-    }
-    
-    // PRIORITY 3: Fall back to localStorage
-    if (!user) {
-      console.log('[Login] Trying localStorage...');
-      const users = getLocalUsers();
-      user = users.find(u => 
-        (u.email?.toLowerCase() === emailOrUsername || u.username?.toLowerCase() === emailOrUsername) &&
-        pwMatches(u, password, pwHash)
-      );
-      if (user) {
-        console.log('[Login] ✅ localStorage auth successful');
-      }
-    }
-    
-    if (user) {
-      // the signed-in session never keeps the password; an old local record is upgraded to a hash
-      if (user.password !== undefined) {
-        const lu = getLocalUsers(); const rec = lu.find(x => x.id === user.id);
-        if (rec && rec.password !== undefined) { rec.passwordHash = pwHash; delete rec.password; saveLocalUsers(lu); }
-        user = Object.assign({}, user); delete user.password; user.passwordHash = pwHash;
-      }
-      setCurrentUser(user);
-      showMessage('✅ Login successful! Redirecting...', 'success');
-      setTimeout(() => {
-        window.location.href = user.role === 'admin' ? 'admin.html' : 'profile.html';
-      }, 800);
-    } else {
-      showMessage('❌ Invalid email/username or password', 'error');
-      loginBtn.disabled = false;
-      loginBtn.textContent = 'Sign In';
-    }
-  } catch (err) {
-    console.error('Login error:', err);
-    showMessage('❌ Login failed: ' + err.message, 'error');
-    loginBtn.disabled = false;
-    loginBtn.textContent = 'Sign In';
-  }
-});
-
-// ========== REGISTER ==========
-document.getElementById('registerForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  
-  const registerBtn = document.getElementById('registerBtn');
-  registerBtn.disabled = true;
-  registerBtn.textContent = 'Creating account...';
-  
-  const firstName = document.getElementById('firstName').value.trim();
-  const lastName = document.getElementById('lastName').value.trim();
-  const username = document.getElementById('username').value.trim().toLowerCase();
-  const email = document.getElementById('registerEmail').value.trim().toLowerCase();
-  const password = document.getElementById('registerPassword').value;
-  
-  if (password.length < 8) {
-    showMessage('Password must be at least 8 characters', 'error');
-    registerBtn.disabled = false;
-    registerBtn.textContent = 'Create Account';
-    return;
-  }
-  
-  try {
-    // Check for existing users
-    if (isOnlineMode && cachedUsers) {
-      if (cachedUsers.find(u => u.username?.toLowerCase() === username)) {
-        showMessage('Username already taken', 'error');
-        registerBtn.disabled = false;
-        registerBtn.textContent = 'Create Account';
-        return;
-      }
-      if (cachedUsers.find(u => u.email?.toLowerCase() === email)) {
-        showMessage('Email already registered', 'error');
-        registerBtn.disabled = false;
-        registerBtn.textContent = 'Create Account';
-        return;
-      }
-    } else {
-      const localUsers = getLocalUsers();
-      if (localUsers.find(u => u.username.toLowerCase() === username)) {
-        showMessage('Username already taken', 'error');
-        registerBtn.disabled = false;
-        registerBtn.textContent = 'Create Account';
-        return;
-      }
-      if (localUsers.find(u => u.email.toLowerCase() === email)) {
-        showMessage('Email already registered', 'error');
-        registerBtn.disabled = false;
-        registerBtn.textContent = 'Create Account';
-        return;
-      }
-    }
-    
-    const newUser = {
-      id: Date.now(),
-      firstName,
-      lastName,
-      username,
-      email,
-      passwordHash: await hashPw(password),
-      createdAt: new Date().toISOString(),
-      role: 'user',
-      stats: {
-        totalScore: 0,
-        gamesPlayed: 0,
-        correctAnswers: 0,
-        wrongAnswers: 0,
-        bestStreak: 0,
-        badges: []
-      }
-    };
-    
-    // Submit to Google Form (packed data in message field)
-    // The 4th field (password) is always empty: no password and no hash ever leaves this browser.
-    const packedData = `USER|${username}|${email}||${firstName}|${lastName}|user|${new Date().toISOString()}`;
-    
-    const formData = new FormData();
-    formData.append(ENTRY_EMAIL, email);
-    formData.append(ENTRY_SOURCE, 'FallacySpotter-Registration');
-    formData.append(ENTRY_MESSAGE, packedData);
-    
+    $('googleBox').hidden = !window.FS_SUPABASE.google;
     try {
-      await fetch(GOOGLE_FORM_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        body: formData
-      });
-      console.log('✅ User submitted to Google Form');
-    } catch (err) {
-      console.warn('Failed to submit to Google Form:', err);
-    }
-    
-    // Also save locally for immediate use
-    const localUsers = getLocalUsers();
-    localUsers.push(newUser);
-    saveLocalUsers(localUsers);
-    
-    setCurrentUser(newUser);
-    
-    showMessage('✅ Account created! Redirecting...', 'success');
-    setTimeout(() => {
-      window.location.href = 'profile.html';
-    }, 800);
-    
-  } catch (err) {
-    console.error('Registration error:', err);
-    showMessage('❌ Registration failed: ' + err.message, 'error');
-    registerBtn.disabled = false;
-    registerBtn.textContent = 'Create Account';
-  }
-});
-
-// ========== CREATE DEMO USERS ==========
-// NOTE: Demo users are created with secure passwords - users should use GitHub sync database for real auth
-function createDemoUsersIfNeeded() {
-  if (getLocalUsers().length === 0) {
-    const demoUsers = [
-      {
-        id: 1,
-        firstName: 'Demo',
-        lastName: 'Player',
-        username: 'demoplayer',
-        email: 'demo@videobate.com',
-        password: 'VbDemo2026!Play',
-        createdAt: new Date().toISOString(),
-        role: 'user',
-        stats: { totalScore: 1500, gamesPlayed: 20, correctAnswers: 150, wrongAnswers: 50, bestStreak: 8, badges: ['🔥 Hot Streak'] }
-      },
-      {
-        id: 2,
-        firstName: 'Sarah',
-        lastName: 'Logic',
-        username: 'sarahlogic',
-        email: 'sarah@example.com',
-        password: 'SarahTest!2026',
-        createdAt: new Date(Date.now() - 86400000).toISOString(),
-        role: 'user',
-        stats: { totalScore: 3200, gamesPlayed: 35, correctAnswers: 280, wrongAnswers: 70, bestStreak: 12, badges: ['🔥 Hot Streak', '🎮 Regular Player'] }
-      },
-      {
-        id: 3,
-        firstName: 'Mike',
-        lastName: 'Reason',
-        username: 'mikereason',
-        email: 'mike@example.com',
-        password: 'MikeTest!2026',
-        createdAt: new Date(Date.now() - 172800000).toISOString(),
-        role: 'user',
-        stats: { totalScore: 2100, gamesPlayed: 25, correctAnswers: 180, wrongAnswers: 70, bestStreak: 8, badges: ['🎮 Regular Player'] }
-      }
-    ];
-    // NOTE: Admin accounts should only come from GitHub sync database, not local demo users
-    saveLocalUsers(demoUsers);
-    console.log('✅ Demo users created for offline mode (no admin - use GitHub sync for admin access)');
-  }
-}
-
-// ========== CHECK IF ALREADY LOGGED IN ==========
-// Skip redirect if debug mode (so admins can view debug panel)
-const isDebugMode = window.location.search.includes('debug=1');
-const currentUser = getCurrentUser();
-if (currentUser && !isDebugMode) {
-  window.location.href = currentUser.role === 'admin' ? 'admin.html' : 'profile.html';
-}
-
-// ========== INIT ==========
-// Initialize SQL Database first (uses shared AIUNITES database)
-initSQLDatabase().then(() => {
-  console.log('[Login] SQL Database initialization complete');
-}).catch(err => {
-  console.warn('[Login] SQL Database init failed, using fallbacks:', err);
-});
-
-checkConnection();
+      const s = await FSAuth.session();
+      if (s) await afterSignIn(s, false);
+    } catch (err) { say(FSAuth.explain(err)); }
+  })();
+})();
 </script>
-
-  <footer style="text-align:center;padding:16px;font-size:0.7rem;color:rgba(255,255,255,0.35);">
-    <a href="https://aiunites.github.io/aiunites-site/legal.html#privacy" style="color:rgba(255,255,255,0.35);margin:0 6px;">Privacy Policy</a> ·
-    <a href="https://aiunites.github.io/aiunites-site/legal.html#terms" style="color:rgba(255,255,255,0.35);margin:0 6px;">Terms of Service</a>
-  </footer>
 </body>
 </html>
