@@ -782,14 +782,24 @@ document.getElementById('profileForm').addEventListener('submit', (e) => {
 });
 
 // ========== CHANGE PASSWORD ==========
-document.getElementById('passwordForm').addEventListener('submit', (e) => {
+// SHA-256 (hex), same as hashPw in login.html. Passwords are never stored in plain text.
+async function hashPw(p) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+document.getElementById('passwordForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   
   const currentPass = document.getElementById('currentPassword').value;
   const newPass = document.getElementById('newPassword').value;
   const confirmPass = document.getElementById('confirmNewPassword').value;
   
-  if (currentPass !== currentUser.password) {
+  const currentHash = await hashPw(currentPass);
+  // accepts hashed records, plus older records that still hold the plain password
+  const currentOk = !!currentPass && (currentUser.passwordHash === currentHash ||
+    currentUser.password === currentHash || currentUser.password === currentPass);
+  if (!currentOk) {
     showMessage('securityMessage', '❌ Current password is incorrect', 'error');
     return;
   }
@@ -807,7 +817,12 @@ document.getElementById('passwordForm').addEventListener('submit', (e) => {
   // Update password
   const users = getUsers();
   const userIndex = users.findIndex(u => u.id === currentUser.id);
-  currentUser.password = newPass;
+  if (userIndex === -1) {
+    showMessage('securityMessage', '❌ This account is not stored in this browser, so its password cannot be changed here', 'error');
+    return;
+  }
+  currentUser.passwordHash = await hashPw(newPass);
+  delete currentUser.password;
   users[userIndex] = currentUser;
   saveUsers(users);
   setCurrentUser(currentUser);

@@ -654,6 +654,7 @@ async function hashPw(p) {
 }
 function pwMatches(u, password, hash) {
   // accepts hashed records, plus older records saved before 2026-12-10 that still hold the plain password
+  if (!password) return false; // sheet rows have an empty password field; never match it
   return u.passwordHash === hash || u.password === hash || u.password === password;
 }
 
@@ -881,7 +882,8 @@ document.getElementById('registerForm').addEventListener('submit', async (e) => 
     };
     
     // Submit to Google Form (packed data in message field)
-    const packedData = `USER|${username}|${email}|${newUser.passwordHash}|${firstName}|${lastName}|user|${new Date().toISOString()}`;
+    // The 4th field (password) is always empty: no password and no hash ever leaves this browser.
+    const packedData = `USER|${username}|${email}||${firstName}|${lastName}|user|${new Date().toISOString()}`;
     
     const formData = new FormData();
     formData.append(ENTRY_EMAIL, email);
